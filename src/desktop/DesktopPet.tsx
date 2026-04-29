@@ -20,6 +20,11 @@ const WORK_LINES = ['typing...', 'ship it?', 'debugging', 'busy']
 const LOUNGE_LINES = ['important', 'hmm', 'meeting', 'boss mode']
 const WORK_YELL = 'ЗА РАБОТУ!!!'
 
+const AUTO_EDGE_MARGIN = 24
+const AUTO_BOTTOM_MARGIN = 24
+const DRAG_EDGE_MARGIN = 4
+const DRAG_BOTTOM_MARGIN = 4
+
 function formatShortTime(totalSeconds: number) {
   const minutes = Math.floor(Math.max(0, totalSeconds) / 60)
   const seconds = Math.max(0, totalSeconds) % 60
@@ -28,8 +33,28 @@ function formatShortTime(totalSeconds: number) {
 
 function getRoamTarget(): Point {
   return {
-    x: 60 + Math.random() * Math.max(window.innerWidth - DESKTOP_CAT_WIDTH - 120, 40),
-    y: 60 + Math.random() * Math.max(window.innerHeight - DESKTOP_CAT_HEIGHT - 160, 80),
+    x:
+      AUTO_EDGE_MARGIN +
+      Math.random() *
+        Math.max(window.innerWidth - DESKTOP_CAT_WIDTH - AUTO_EDGE_MARGIN * 2, 40),
+    y:
+      AUTO_EDGE_MARGIN +
+      Math.random() *
+        Math.max(window.innerHeight - DESKTOP_CAT_HEIGHT - AUTO_EDGE_MARGIN - 96, 80),
+  }
+}
+
+function getDesktopLimits(bottomMargin = AUTO_BOTTOM_MARGIN) {
+  return {
+    maxX: Math.max(window.innerWidth - DESKTOP_CAT_WIDTH - AUTO_EDGE_MARGIN, AUTO_EDGE_MARGIN),
+    maxY: Math.max(window.innerHeight - DESKTOP_CAT_HEIGHT - bottomMargin, AUTO_EDGE_MARGIN),
+  }
+}
+
+function getDragLimits() {
+  return {
+    maxX: Math.max(window.innerWidth - DESKTOP_CAT_WIDTH - DRAG_EDGE_MARGIN, DRAG_EDGE_MARGIN),
+    maxY: Math.max(window.innerHeight - DESKTOP_CAT_HEIGHT - DRAG_BOTTOM_MARGIN, DRAG_EDGE_MARGIN),
   }
 }
 
@@ -246,9 +271,8 @@ export function DesktopPet() {
       setPosition((currentPosition) => {
         if (isDragging || pinnedAfterDrag) return currentPosition
 
-        const maxX = Math.max(window.innerWidth - DESKTOP_CAT_WIDTH - 28, 28)
-        const maxY = Math.max(window.innerHeight - DESKTOP_CAT_HEIGHT - 48, 28)
-        const sleepTarget = { x: maxX - 48, y: maxY - 10 }
+        const { maxX, maxY } = getDesktopLimits()
+        const sleepTarget = { x: maxX - 48, y: maxY - 18 }
 
         let target = targetRef.current
         if (mode === 'play') {
@@ -353,16 +377,18 @@ export function DesktopPet() {
       dragMovedRef.current = true
     }
 
+    const { maxX, maxY } = getDragLimits()
+
     setPosition({
       x: clampPosition(
         event.clientX - dragOffsetRef.current.x,
-        0,
-        window.innerWidth - DESKTOP_CAT_WIDTH - 28,
+        DRAG_EDGE_MARGIN,
+        maxX,
       ),
       y: clampPosition(
         event.clientY - dragOffsetRef.current.y,
-        0,
-        window.innerHeight - DESKTOP_CAT_HEIGHT - 48,
+        DRAG_EDGE_MARGIN,
+        maxY,
       ),
     })
   }

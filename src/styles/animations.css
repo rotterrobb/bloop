@@ -57,7 +57,7 @@
 @keyframes heart-pop {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.75);
+    transform: translateY(8px) scale(0.7);
   }
 
   28%,
@@ -68,7 +68,22 @@
 
   100% {
     opacity: 0;
-    transform: translateY(-18px) scale(1);
+    transform: translateY(-22px) scale(0.9);
+  }
+}
+
+@keyframes pet-purr {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  35% {
+    translate: 0 -3px;
+  }
+
+  70% {
+    translate: 0 2px;
   }
 }
 

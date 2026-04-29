@@ -664,7 +664,7 @@ function mergeSettingsPatch(patch) {
 
 function createOverlayWindow() {
   const display = screen.getPrimaryDisplay()
-  const bounds = display.workArea
+  const bounds = display.bounds
 
   overlayWindow = new BrowserWindow({
     x: bounds.x,

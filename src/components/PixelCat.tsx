@@ -15,7 +15,7 @@ export function PixelCat({ frame, direction, mode, expression }: PixelCatProps) 
   return (
     <div
       className={`cat cat-expression-${expression}`}
-      style={{ '--cat-direction': direction * -1 } as CSSProperties}
+      style={{ '--cat-direction': mode === 'sleep' ? 1 : direction * -1 } as CSSProperties}
       aria-label="Gray pixel cat running"
       role="img"
     >
