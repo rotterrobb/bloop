@@ -5,10 +5,11 @@ import type {
   ChaosIntensity,
   DesktopSettingsPatch,
   DesktopState,
+  DesktopStats,
 } from '../types'
 import { clampStat } from '../utils'
 
-const PANEL_TABS = ['needs', 'pomodoro', 'binds', 'settings'] as const
+const PANEL_TABS = ['needs', 'pomodoro', 'stats', 'binds', 'settings'] as const
 type PanelTab = (typeof PANEL_TABS)[number]
 
 const TAB_LABELS: Record<PanelTab, string> = {
@@ -16,6 +17,7 @@ const TAB_LABELS: Record<PanelTab, string> = {
   pomodoro: 'Помодоро',
   binds: 'Бинды',
   settings: 'Настройки',
+  stats: 'Стата',
 }
 
 const ACTION_LABELS: Record<CatAction, string> = {
@@ -35,6 +37,7 @@ const ACTION_LABELS: Record<CatAction, string> = {
 
 const MODE_ACTIONS: CatAction[] = ['roam', 'play', 'sleep', 'work', 'lounge']
 const CARE_ACTIONS: CatAction[] = ['pet', 'treat', 'sleep', 'lounge']
+const HEATMAP_DAYS = 28
 const BINDABLE_ACTIONS: CatAction[] = [
   'roam',
   'play',
@@ -65,8 +68,29 @@ const CHAOS_LABELS: Record<ChaosIntensity, string> = {
   feral: 'полный бедлам',
 }
 
+function getLocalDayKey(timestamp: number) {
+  const date = new Date(timestamp)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function createDemoActiveDays(now: number) {
+  const activeDays: Record<string, number> = {}
+
+  for (let index = HEATMAP_DAYS - 1; index >= 0; index -= 1) {
+    const timestamp = now - index * 24 * 60 * 60 * 1000
+    const wave = Math.sin(index * 0.9) + Math.cos(index * 0.37)
+    activeDays[getLocalDayKey(timestamp)] = Math.max(0, Math.round((wave + 1.8) * 42 * 60))
+  }
+
+  return activeDays
+}
+
 function createDemoState(): DesktopState {
   const now = Date.now()
+  const activeDays = createDemoActiveDays(now)
 
   return {
     mode: 'roam',
@@ -85,6 +109,14 @@ function createDemoState(): DesktopState {
       breakMinutes: 5,
       running: false,
       cyclesCompleted: 0,
+    },
+    stats: {
+      firstLaunchedAt: now - 12 * 24 * 60 * 60 * 1000,
+      currentRunStartedAt: now - 38 * 60 * 1000,
+      launches: 17,
+      totalRunSeconds: 38 * 60 + Object.values(activeDays).reduce((sum, seconds) => sum + seconds, 0),
+      workSeconds: 7 * 60 * 60 + 42 * 60,
+      activeDays,
     },
     settings: {
       keybindings: {
@@ -120,6 +152,26 @@ function formatTime(totalSeconds: number) {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
+function formatDuration(totalSeconds: number) {
+  const safeSeconds = Math.max(0, Math.round(totalSeconds))
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
+
+  if (hours <= 0) return `${minutes} мин`
+  if (hours < 24) return `${hours} ч ${minutes.toString().padStart(2, '0')} мин`
+
+  const days = Math.floor(hours / 24)
+  const restHours = hours % 24
+  return `${days} д ${restHours} ч`
+}
+
+function formatDate(timestamp: number) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: 'short',
+  }).format(timestamp)
+}
+
 function formatPhase(state: DesktopState) {
   if (state.pomodoro.phase === 'focus') return 'фокус'
   if (state.pomodoro.phase === 'break') return 'чилл'
@@ -130,6 +182,28 @@ function needTone(value: number) {
   if (value <= 18) return 'danger'
   if (value <= 38) return 'warn'
   return 'good'
+}
+
+function getHeatmapDays(stats: DesktopStats) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const days = Array.from({ length: HEATMAP_DAYS }, (_, index) => {
+    const timestamp = today.getTime() - (HEATMAP_DAYS - 1 - index) * 24 * 60 * 60 * 1000
+    const dayKey = getLocalDayKey(timestamp)
+
+    return {
+      dayKey,
+      label: formatDate(timestamp),
+      seconds: stats.activeDays[dayKey] ?? 0,
+    }
+  })
+  const maxSeconds = Math.max(1, ...days.map((day) => day.seconds))
+
+  return days.map((day) => ({
+    ...day,
+    intensity: day.seconds <= 0 ? 0 : Math.max(1, Math.ceil((day.seconds / maxSeconds) * 4)),
+  }))
 }
 
 function mergeDemoSettings(state: DesktopState, patch: DesktopSettingsPatch): DesktopState {
@@ -210,6 +284,7 @@ export function DesktopPanel() {
   const [activeTab, setActiveTab] = useState<PanelTab>('needs')
   const [capturingAction, setCapturingAction] = useState<CatAction | null>(null)
   const [status, setStatus] = useState('панель готова')
+  const [nowMs, setNowMs] = useState(0)
   const hasDesktopApi = Boolean(window.critterDesktop)
 
   useEffect(() => {
@@ -232,6 +307,14 @@ export function DesktopPanel() {
   }, [])
 
   useEffect(() => {
+    const updateNow = () => setNowMs(Date.now())
+    updateNow()
+    const interval = window.setInterval(updateNow, 1000)
+
+    return () => window.clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
     if (hasDesktopApi || !state.pomodoro.running || state.pomodoro.phase === 'idle') return
 
     const interval = window.setInterval(() => {
@@ -251,6 +334,33 @@ export function DesktopPanel() {
 
     return () => window.clearInterval(interval)
   }, [hasDesktopApi, state.pomodoro.phase, state.pomodoro.running])
+
+  useEffect(() => {
+    if (hasDesktopApi) return
+
+    const interval = window.setInterval(() => {
+      const dayKey = getLocalDayKey(Date.now())
+
+      setState((currentState) => ({
+        ...currentState,
+        stats: {
+          ...currentState.stats,
+          totalRunSeconds: currentState.stats.totalRunSeconds + 1,
+          workSeconds:
+            currentState.mode === 'work' ||
+            (currentState.pomodoro.phase === 'focus' && currentState.pomodoro.running)
+              ? currentState.stats.workSeconds + 1
+              : currentState.stats.workSeconds,
+          activeDays: {
+            ...currentState.stats.activeDays,
+            [dayKey]: (currentState.stats.activeDays[dayKey] ?? 0) + 1,
+          },
+        },
+      }))
+    }, 1000)
+
+    return () => window.clearInterval(interval)
+  }, [hasDesktopApi])
 
   useEffect(() => {
     if (!capturingAction) return
@@ -307,6 +417,15 @@ export function DesktopPanel() {
 
     return `${lowest[0]} ${Math.round(lowest[1])}%`
   }, [state.needs.energy, state.needs.fullness, state.needs.happiness])
+
+  const heatmapDays = useMemo(() => getHeatmapDays(state.stats), [state.stats])
+  const sessionSeconds = Math.max(
+    0,
+    Math.round(
+      ((nowMs || state.stats.currentRunStartedAt) - state.stats.currentRunStartedAt) / 1000,
+    ),
+  )
+  const firstLaunchLabel = formatDate(state.stats.firstLaunchedAt)
 
   const performAction = async (action: CatAction) => {
     if (window.critterDesktop) {
@@ -506,6 +625,58 @@ export function DesktopPanel() {
                 />
               </label>
             </div>
+          </div>
+        ) : null}
+
+        {activeTab === 'stats' ? (
+          <div className="panel-stack">
+            <div className="stats-grid">
+              <div className="stats-card stats-card-wide">
+                <span>С ним проработано</span>
+                <strong>{formatDuration(state.stats.workSeconds)}</strong>
+              </div>
+              <div className="stats-card">
+                <span>Всего запущен</span>
+                <strong>{formatDuration(state.stats.totalRunSeconds)}</strong>
+              </div>
+              <div className="stats-card">
+                <span>Эта сессия</span>
+                <strong>{formatDuration(sessionSeconds)}</strong>
+              </div>
+              <div className="stats-card">
+                <span>Запусков</span>
+                <strong>{state.stats.launches}</strong>
+              </div>
+              <div className="stats-card">
+                <span>С нами с</span>
+                <strong>{firstLaunchLabel}</strong>
+              </div>
+            </div>
+
+            <section className="stats-heatmap" aria-label="Активность по дням">
+              <div className="stats-heading">
+                <span>Хитмапа</span>
+                <strong>28 дней</strong>
+              </div>
+              <div className="heatmap-grid">
+                {heatmapDays.map((day) => (
+                  <span
+                    aria-label={`${day.label}: ${formatDuration(day.seconds)}`}
+                    className="heatmap-cell"
+                    data-level={day.intensity}
+                    key={day.dayKey}
+                    title={`${day.label}: ${formatDuration(day.seconds)}`}
+                  />
+                ))}
+              </div>
+              <div className="heatmap-legend" aria-hidden="true">
+                <span>тише</span>
+                {[0, 1, 2, 3, 4].map((level) => (
+                  <i data-level={level} key={level} />
+                ))}
+                <span>мурчит</span>
+              </div>
+            </section>
           </div>
         ) : null}
 

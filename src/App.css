@@ -710,7 +710,7 @@ body.desktop-mode #root {
 
 .panel-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 7px;
 }
 
@@ -906,6 +906,112 @@ body.desktop-mode #root {
   min-height: 36px;
   padding: 0 8px;
   overflow-wrap: anywhere;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.stats-card {
+  display: grid;
+  align-content: space-between;
+  min-height: 82px;
+  gap: 8px;
+  padding: 10px;
+  border: 3px solid #111111;
+  background: #ffffff;
+  box-shadow: 3px 3px 0 #111111;
+}
+
+.stats-card-wide {
+  grid-column: 1 / -1;
+  min-height: 92px;
+  background:
+    linear-gradient(90deg, rgba(255, 217, 92, 0.28) 0 50%, transparent 50% 100%) 0 0 / 16px 16px,
+    #e7f8ef;
+}
+
+.stats-card span,
+.stats-heading span,
+.stats-heading strong,
+.heatmap-legend {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.stats-card strong {
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.stats-card-wide strong {
+  font-size: 28px;
+}
+
+.stats-heatmap {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 3px solid #111111;
+  background: #f7f7f2;
+  box-shadow: 3px 3px 0 #111111;
+}
+
+.stats-heading,
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.heatmap-cell,
+.heatmap-legend i {
+  aspect-ratio: 1;
+  border: 2px solid #111111;
+  background: #ffffff;
+  box-shadow: 2px 2px 0 #111111;
+}
+
+.heatmap-cell[data-level='1'],
+.heatmap-legend i[data-level='1'] {
+  background: #d7ecff;
+}
+
+.heatmap-cell[data-level='2'],
+.heatmap-legend i[data-level='2'] {
+  background: #bfe8d0;
+}
+
+.heatmap-cell[data-level='3'],
+.heatmap-legend i[data-level='3'] {
+  background: #ffd95c;
+}
+
+.heatmap-cell[data-level='4'],
+.heatmap-legend i[data-level='4'] {
+  background: #ff9c85;
+}
+
+.heatmap-legend {
+  justify-content: flex-start;
+  color: #454545;
+}
+
+.heatmap-legend i {
+  width: 14px;
+  box-shadow: none;
 }
 
 .panel-footer {

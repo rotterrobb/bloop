@@ -43,8 +43,11 @@ let cursorTimer
 let idleTimer
 let needsTimer
 let pomodoroTimer
+let statsTimer
 let saveTimer
 let lastPomodoroTick = Date.now()
+let lastStatsTick = Date.now()
+let lastStatsSave = Date.now()
 
 let desktopState = createDefaultState()
 
@@ -79,6 +82,14 @@ function createDefaultState() {
       running: false,
       cyclesCompleted: 0,
     },
+    stats: {
+      firstLaunchedAt: now,
+      currentRunStartedAt: now,
+      launches: 0,
+      totalRunSeconds: 0,
+      workSeconds: 0,
+      activeDays: {},
+    },
     settings: {
       keybindings: { ...DEFAULT_KEYBINDINGS },
       needsDecayMultiplier: 1,
@@ -94,8 +105,62 @@ function createDefaultState() {
   }
 }
 
+function getLocalDayKey(timestamp) {
+  const date = new Date(timestamp)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function normalizeStats(savedStats, now) {
+  const activeDays = {}
+
+  for (const [day, seconds] of Object.entries(savedStats?.activeDays ?? {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue
+    activeDays[day] = Math.max(0, Math.round(Number(seconds) || 0))
+  }
+
+  return {
+    firstLaunchedAt: Number(savedStats?.firstLaunchedAt) || now,
+    currentRunStartedAt: now,
+    launches: Math.max(0, Math.round(Number(savedStats?.launches) || 0)),
+    totalRunSeconds: Math.max(0, Math.round(Number(savedStats?.totalRunSeconds) || 0)),
+    workSeconds: Math.max(0, Math.round(Number(savedStats?.workSeconds) || 0)),
+    activeDays,
+  }
+}
+
+function addActiveSeconds(startTime, seconds) {
+  let remaining = Math.max(0, Math.round(seconds))
+  let cursor = startTime
+
+  while (remaining > 0) {
+    const endOfDay = new Date(cursor)
+    endOfDay.setHours(24, 0, 0, 0)
+    const secondsUntilDayEnd = Math.max(1, Math.ceil((endOfDay.getTime() - cursor) / 1000))
+    const chunk = Math.min(remaining, secondsUntilDayEnd)
+    const day = getLocalDayKey(cursor)
+
+    desktopState.stats.activeDays[day] = (desktopState.stats.activeDays[day] ?? 0) + chunk
+    remaining -= chunk
+    cursor += chunk * 1000
+  }
+}
+
+function markStatsRunStarted() {
+  const now = Date.now()
+
+  desktopState.stats.currentRunStartedAt = now
+  desktopState.stats.launches += 1
+  desktopState.stats.activeDays[getLocalDayKey(now)] ??= 0
+  lastStatsTick = now
+  lastStatsSave = now
+}
+
 function normalizeState(saved) {
   const defaults = createDefaultState()
+  const now = Date.now()
   const savedSettings = saved?.settings ?? {}
   const pomodoroSettings = savedSettings.pomodoro ?? {}
 
@@ -110,6 +175,7 @@ function normalizeState(saved) {
       ...defaults.pomodoro,
       ...(saved?.pomodoro ?? {}),
     },
+    stats: normalizeStats(saved?.stats, now),
     settings: {
       ...defaults.settings,
       ...savedSettings,
@@ -166,12 +232,14 @@ function loadState() {
     desktopState = createDefaultState()
   }
 
+  markStatsRunStarted()
   applyNeedsDecay(Date.now())
   refreshChaosState()
 }
 
 function saveStateNow() {
   if (!app.isReady()) return
+  tickStats(Date.now())
   fs.mkdirSync(app.getPath('userData'), { recursive: true })
   fs.writeFileSync(getStatePath(), `${JSON.stringify(desktopState, null, 2)}\n`)
 }
@@ -413,6 +481,33 @@ function performAction(action) {
   broadcastState()
   queueSaveState()
   return { ok: true }
+}
+
+function tickStats(now) {
+  const elapsed = Math.floor((now - lastStatsTick) / 1000)
+  if (elapsed < 1) return false
+
+  desktopState.stats.totalRunSeconds += elapsed
+  if (
+    desktopState.mode === 'work' ||
+    (desktopState.pomodoro.phase === 'focus' && desktopState.pomodoro.running)
+  ) {
+    desktopState.stats.workSeconds += elapsed
+  }
+  addActiveSeconds(lastStatsTick, elapsed)
+  lastStatsTick += elapsed * 1000
+  return true
+}
+
+function tickStatsAndBroadcast() {
+  const now = Date.now()
+  if (!tickStats(now)) return
+
+  broadcastState()
+  if (now - lastStatsSave >= 15000) {
+    lastStatsSave = now
+    queueSaveState()
+  }
 }
 
 function tickPomodoro() {
@@ -802,6 +897,7 @@ function startTimers() {
   needsTimer = setInterval(tickNeeds, 10000)
   pomodoroTimer = setInterval(tickPomodoro, 1000)
   idleTimer = setInterval(tickIdle, 1000)
+  statsTimer = setInterval(tickStatsAndBroadcast, 1000)
 }
 
 app.whenReady().then(() => {
@@ -825,6 +921,7 @@ app.on('before-quit', () => {
   if (idleTimer) clearInterval(idleTimer)
   if (needsTimer) clearInterval(needsTimer)
   if (pomodoroTimer) clearInterval(pomodoroTimer)
+  if (statsTimer) clearInterval(statsTimer)
   if (saveTimer) clearTimeout(saveTimer)
   globalShortcut.unregisterAll()
   saveStateNow()

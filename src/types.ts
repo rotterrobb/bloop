@@ -36,6 +36,15 @@ export type PomodoroState = {
   cyclesCompleted: number
 }
 
+export type DesktopStats = {
+  firstLaunchedAt: number
+  currentRunStartedAt: number
+  launches: number
+  totalRunSeconds: number
+  workSeconds: number
+  activeDays: Record<string, number>
+}
+
 export type ChaosIntensity = 'soft' | 'playful' | 'feral'
 
 export type DesktopSettings = {
@@ -57,6 +66,7 @@ export type DesktopState = {
   chaosActive: boolean
   needs: NeedsState
   pomodoro: PomodoroState
+  stats: DesktopStats
   settings: DesktopSettings
 }
 
