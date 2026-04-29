@@ -71,11 +71,8 @@ export function DesktopPet() {
   }, [])
 
   const triggerLounge = useCallback(() => {
-    const maxY = Math.max(window.innerHeight - DESKTOP_CAT_HEIGHT - 48, 28)
-
     modeRef.current = 'lounge'
     setPinnedAfterDrag(false)
-    setPosition({ x: window.innerWidth / 2 - DESKTOP_CAT_WIDTH / 2, y: maxY - 30 })
     setMode('lounge')
     setDirection(1)
     setFrame(0)
@@ -150,10 +147,12 @@ export function DesktopPet() {
       cursorRef.current = point
     })
     const removeStateListener = window.critterDesktop?.onDesktopState((nextState) => {
+      const currentMode = modeRef.current
+
       setDesktopState(nextState)
       setDragEnabled(nextState.dragEnabled)
 
-      if (nextState.mode === 'lounge' && modeRef.current !== 'lounge') {
+      if (nextState.mode === 'lounge' && currentMode !== 'lounge') {
         triggerLounge()
         return
       }
@@ -162,6 +161,10 @@ export function DesktopPet() {
       setMode(nextState.mode)
       if (!nextState.dragEnabled) setIsDragging(false)
       if (nextState.mode !== 'annoy') setPinnedAfterDrag(false)
+
+      if (nextState.mode === 'work' && currentMode !== 'work') {
+        setSpeech('work mode')
+      }
 
       if (nextState.chaosActive && nextState.mode === 'annoy') {
         setSpeech(WORK_YELL)
@@ -246,8 +249,6 @@ export function DesktopPet() {
         const maxX = Math.max(window.innerWidth - DESKTOP_CAT_WIDTH - 28, 28)
         const maxY = Math.max(window.innerHeight - DESKTOP_CAT_HEIGHT - 48, 28)
         const sleepTarget = { x: maxX - 48, y: maxY - 10 }
-        const workTarget = { x: 86, y: maxY - 18 }
-        const loungeTarget = { x: window.innerWidth / 2 - DESKTOP_CAT_WIDTH / 2, y: maxY - 30 }
 
         let target = targetRef.current
         if (mode === 'play') {
@@ -265,9 +266,9 @@ export function DesktopPet() {
         } else if (mode === 'sleep') {
           target = sleepTarget
         } else if (mode === 'work') {
-          target = workTarget
+          return currentPosition
         } else if (mode === 'lounge') {
-          target = loungeTarget
+          return currentPosition
         }
 
         const dx = target.x - currentPosition.x
@@ -282,20 +283,8 @@ export function DesktopPet() {
           return currentPosition
         }
 
-        if (mode === 'work' && distance < 10) {
-          setDirection(1)
-          setSpeech('typing...')
-          return currentPosition
-        }
-
         if (mode === 'sleep' && distance < 10) {
           setSpeech('zzz...')
-          return currentPosition
-        }
-
-        if (mode === 'lounge' && distance < 12) {
-          setDirection(1)
-          if (!materializing) setSpeech('important')
           return currentPosition
         }
 
@@ -316,9 +305,7 @@ export function DesktopPet() {
                   : 0.48
               : mode === 'sleep'
                 ? 0.16
-                : mode === 'work' || mode === 'lounge'
-                  ? 0.18
-                  : 0.2
+              : 0.2
         const step = Math.min(distance, speed * delta)
         const nextDirection = dx >= 0 ? 1 : -1
         setDirection((currentDirection) =>
