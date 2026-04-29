@@ -1,0 +1,58 @@
+.app-shell {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto minmax(460px, 1fr);
+  background:
+    linear-gradient(#f7f7f2 1px, transparent 1px),
+    linear-gradient(90deg, #f7f7f2 1px, transparent 1px),
+    #ffffff;
+  background-size: 24px 24px;
+  color: #111111;
+}
+
+html.desktop-mode,
+body.desktop-mode {
+  overflow: hidden;
+  background: transparent;
+}
+
+body.desktop-mode #root {
+  min-height: 100svh;
+  background: transparent;
+}
+
+.desktop-pet-shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.desktop-cat {
+  top: 0;
+  bottom: auto;
+  left: 0;
+  transform-origin: top left;
+  pointer-events: auto;
+}
+
+.desktop-cat-draggable {
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.desktop-cat-draggable:active {
+  cursor: grabbing;
+}
+
+.desktop-cat-pinned .speech-bubble {
+  background: #f7f7f2;
+}
+
+.desktop-cat .speech-bubble {
+  top: -42px;
+  left: 34px;
+}
+
