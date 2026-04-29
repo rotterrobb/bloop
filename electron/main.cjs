@@ -290,9 +290,9 @@ function applyNeedsDecay(now) {
   if (mode === 'sleep') {
     updateNeeds({ energy: ticks * 0.95, fullness: ticks * -0.11, happiness: ticks * 0.04 })
   } else if (mode === 'lounge') {
-    updateNeeds({ energy: ticks * 0.55, fullness: ticks * -0.13, happiness: ticks * 0.12 })
+    updateNeeds({ energy: ticks * 0.85, fullness: ticks * -0.13, happiness: ticks * 0.12 })
   } else if (mode === 'work') {
-    updateNeeds({ energy: ticks * -0.34, fullness: ticks * -0.25, happiness: ticks * -0.08 })
+    updateNeeds({ energy: ticks * -0.24, fullness: ticks * -0.25, happiness: ticks * -0.08 })
   } else if (mode === 'play') {
     updateNeeds({ energy: ticks * -0.42, fullness: ticks * -0.34, happiness: ticks * 0.16 })
   } else if (mode === 'annoy') {
