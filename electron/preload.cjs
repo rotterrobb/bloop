@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('critterDesktop', {
   isDesktop: true,
+  getDesktopState() {
+    return ipcRenderer.invoke('desktop:get-state')
+  },
   onCursorPosition(callback) {
     const listener = (_event, point) => callback(point)
     ipcRenderer.on('cursor-position', listener)
@@ -21,5 +24,27 @@ contextBridge.exposeInMainWorld('critterDesktop', {
     const listener = (_event, seconds) => callback(seconds)
     ipcRenderer.on('system-idle', listener)
     return () => ipcRenderer.removeListener('system-idle', listener)
+  },
+  onDesktopState(callback) {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('desktop-state', listener)
+    return () => ipcRenderer.removeListener('desktop-state', listener)
+  },
+  onDesktopAction(callback) {
+    const listener = (_event, actionEvent) => callback(actionEvent)
+    ipcRenderer.on('desktop-action', listener)
+    return () => ipcRenderer.removeListener('desktop-action', listener)
+  },
+  setMode(mode) {
+    return ipcRenderer.invoke('desktop:set-mode', mode)
+  },
+  performAction(action) {
+    return ipcRenderer.invoke('desktop:perform-action', action)
+  },
+  updateSettings(patch) {
+    return ipcRenderer.invoke('desktop:update-settings', patch)
+  },
+  captureShortcut(action, accelerator) {
+    return ipcRenderer.invoke('desktop:capture-shortcut', action, accelerator)
   },
 })

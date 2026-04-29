@@ -13,12 +13,18 @@ import {
   DESKTOP_CAT_WIDTH,
 } from '../catFrames'
 import { CritterSprite } from '../components/CritterSprite'
-import type { CatExpression, CatMode, Point } from '../types'
+import type { CatExpression, CatMode, DesktopActionEvent, DesktopState, Point } from '../types'
 import { clampPosition, pickRandom } from '../utils'
 
 const WORK_LINES = ['typing...', 'ship it?', 'debugging', 'busy']
 const LOUNGE_LINES = ['important', 'hmm', 'meeting', 'boss mode']
 const WORK_YELL = 'ЗА РАБОТУ!!!'
+
+function formatShortTime(totalSeconds: number) {
+  const minutes = Math.floor(Math.max(0, totalSeconds) / 60)
+  const seconds = Math.max(0, totalSeconds) % 60
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`
+}
 
 function getRoamTarget(): Point {
   return {
@@ -39,9 +45,8 @@ export function DesktopPet() {
   const [dragEnabled, setDragEnabled] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [pinnedAfterDrag, setPinnedAfterDrag] = useState(false)
+  const [desktopState, setDesktopState] = useState<DesktopState | null>(null)
   const modeRef = useRef<CatMode>('roam')
-  const dragEnabledRef = useRef(false)
-  const isDraggingRef = useRef(false)
   const cursorRef = useRef<Point>({
     x: window.innerWidth / 2,
     y: window.innerHeight / 2,
@@ -85,22 +90,84 @@ export function DesktopPet() {
     }, 1100)
   }, [])
 
+  const showHappyReaction = useCallback(
+    (message = mode === 'work' ? 'prr-ductive' : 'yay!') => {
+      if (mode === 'sleep') return
+      setExpression('happy')
+      setHeartBurst((currentBurst) => currentBurst + 1)
+      setSpeech(message)
+
+      if (expressionTimerRef.current) window.clearTimeout(expressionTimerRef.current)
+      expressionTimerRef.current = window.setTimeout(() => {
+        setExpression('neutral')
+      }, 1800)
+    },
+    [mode],
+  )
+
+  const handleDesktopAction = useCallback(
+    (event: DesktopActionEvent) => {
+      if (event.action === 'pet') {
+        showHappyReaction(event.message ?? 'prr')
+        return
+      }
+
+      if (event.action === 'treat') {
+        showHappyReaction(event.message ?? 'cronch')
+        return
+      }
+
+      if (event.action === 'pomodoroBreak') {
+        setSpeech(event.message ?? 'break time!')
+        triggerLounge()
+        return
+      }
+
+      if (event.action === 'pomodoroFocus') {
+        setSpeech(event.message ?? 'focus time')
+        return
+      }
+
+      if (event.action === 'pomodoroPaused' || event.action === 'pomodoroReset') {
+        setSpeech(event.message ?? 'timer ok')
+        return
+      }
+
+      if (event.action === 'chaos') {
+        setExpression('neutral')
+        setSpeech(event.message ?? WORK_YELL)
+      }
+    },
+    [showHappyReaction, triggerLounge],
+  )
+
   useEffect(() => {
     modeRef.current = mode
   }, [mode])
 
   useEffect(() => {
-    dragEnabledRef.current = dragEnabled
-  }, [dragEnabled])
-
-  useEffect(() => {
-    isDraggingRef.current = isDragging
-  }, [isDragging])
-
-  useEffect(() => {
     const removeCursorListener = window.critterDesktop?.onCursorPosition((point) => {
       cursorRef.current = point
     })
+    const removeStateListener = window.critterDesktop?.onDesktopState((nextState) => {
+      setDesktopState(nextState)
+      setDragEnabled(nextState.dragEnabled)
+
+      if (nextState.mode === 'lounge' && modeRef.current !== 'lounge') {
+        triggerLounge()
+        return
+      }
+
+      modeRef.current = nextState.mode
+      setMode(nextState.mode)
+      if (!nextState.dragEnabled) setIsDragging(false)
+      if (nextState.mode !== 'annoy') setPinnedAfterDrag(false)
+
+      if (nextState.chaosActive && nextState.mode === 'annoy') {
+        setSpeech(WORK_YELL)
+      }
+    })
+    const removeActionListener = window.critterDesktop?.onDesktopAction(handleDesktopAction)
     const removeModeListener = window.critterDesktop?.onMode((nextMode) => {
       if (nextMode === 'lounge') {
         triggerLounge()
@@ -127,33 +194,15 @@ export function DesktopPet() {
       setIsDragging(false)
       setSpeech(enabled ? 'drag me' : 'ok')
     })
-    const removeIdleListener = window.critterDesktop?.onSystemIdle((seconds) => {
-      if (isDraggingRef.current || dragEnabledRef.current) return
-
-      const canNag = modeRef.current === 'roam' || modeRef.current === 'play'
-
-      if (seconds >= 45 && canNag) {
-        modeRef.current = 'annoy'
-        setPinnedAfterDrag(false)
-        setMode('annoy')
-        setSpeech(WORK_YELL)
-        return
-      }
-
-      if (seconds < 3 && modeRef.current === 'annoy') {
-        modeRef.current = 'roam'
-        setMode('roam')
-        setSpeech('hmph')
-      }
-    })
 
     return () => {
       removeCursorListener?.()
+      removeStateListener?.()
+      removeActionListener?.()
       removeModeListener?.()
       removeDragModeListener?.()
-      removeIdleListener?.()
     }
-  }, [triggerLounge])
+  }, [handleDesktopAction, triggerLounge])
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -174,6 +223,14 @@ export function DesktopPet() {
 
     return () => window.clearInterval(interval)
   }, [isDragging, mode])
+
+  const chaosIntensity = desktopState?.settings.chaosIntensity ?? 'playful'
+  const timerText =
+    desktopState && desktopState.pomodoro.phase !== 'idle'
+      ? `${desktopState.pomodoro.phase === 'focus' ? 'work' : 'chill'} ${formatShortTime(
+          desktopState.pomodoro.remainingSeconds,
+        )}`
+      : undefined
 
   useEffect(() => {
     let animationFrame = 0
@@ -199,10 +256,12 @@ export function DesktopPet() {
             y: cursorRef.current.y - DESKTOP_CAT_HEIGHT / 2,
           }
         } else if (mode === 'annoy') {
-          target = {
-            x: cursorRef.current.x - DESKTOP_CAT_WIDTH / 2,
-            y: cursorRef.current.y - DESKTOP_CAT_HEIGHT - 18,
-          }
+          target = desktopState?.chaosActive
+            ? targetRef.current
+            : {
+                x: cursorRef.current.x - DESKTOP_CAT_WIDTH / 2,
+                y: cursorRef.current.y - DESKTOP_CAT_HEIGHT - 18,
+              }
         } else if (mode === 'sleep') {
           target = sleepTarget
         } else if (mode === 'work') {
@@ -241,6 +300,7 @@ export function DesktopPet() {
         }
 
         if (mode === 'annoy' && distance < 18) {
+          if (desktopState?.chaosActive) targetRef.current = getRoamTarget()
           setSpeech(WORK_YELL)
           return currentPosition
         }
@@ -249,7 +309,11 @@ export function DesktopPet() {
           mode === 'play'
             ? 0.38
             : mode === 'annoy'
-              ? 0.42
+              ? chaosIntensity === 'feral'
+                ? 0.64
+                : chaosIntensity === 'soft'
+                  ? 0.32
+                  : 0.48
               : mode === 'sleep'
                 ? 0.16
                 : mode === 'work' || mode === 'lounge'
@@ -272,18 +336,10 @@ export function DesktopPet() {
 
     animationFrame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(animationFrame)
-  }, [isDragging, materializing, mode, pinnedAfterDrag])
+  }, [chaosIntensity, desktopState?.chaosActive, isDragging, materializing, mode, pinnedAfterDrag])
 
   const cheerCat = () => {
-    if (mode === 'sleep') return
-    setExpression('happy')
-    setHeartBurst((currentBurst) => currentBurst + 1)
-    setSpeech(mode === 'work' ? 'prr-ductive' : 'yay!')
-
-    if (expressionTimerRef.current) window.clearTimeout(expressionTimerRef.current)
-    expressionTimerRef.current = window.setTimeout(() => {
-      setExpression('neutral')
-    }, 1800)
+    showHappyReaction()
   }
 
   const startDrag = (event: PointerEvent<HTMLDivElement>) => {
@@ -357,6 +413,7 @@ export function DesktopPet() {
         onPointerMove={moveDrag}
         onPointerUp={stopDrag}
         speechText={speech}
+        timerText={timerText}
         style={
           {
             '--desktop-cat-scale': DESKTOP_CAT_SCALE,

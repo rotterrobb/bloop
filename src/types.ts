@@ -4,12 +4,97 @@ export type SpeechTone = 'idle' | 'happy' | 'event'
 export type CatExpression = 'neutral' | 'happy'
 export type Point = { x: number; y: number }
 
+export type CatAction =
+  | 'roam'
+  | 'play'
+  | 'sleep'
+  | 'work'
+  | 'lounge'
+  | 'toggleDrag'
+  | 'showPanel'
+  | 'pet'
+  | 'treat'
+  | 'pomodoroStartPause'
+  | 'pomodoroSkip'
+  | 'pomodoroReset'
+
+export type NeedsState = {
+  happiness: number
+  energy: number
+  fullness: number
+  updatedAt: number
+}
+
+export type PomodoroPhase = 'idle' | 'focus' | 'break'
+
+export type PomodoroState = {
+  phase: PomodoroPhase
+  remainingSeconds: number
+  focusMinutes: number
+  breakMinutes: number
+  running: boolean
+  cyclesCompleted: number
+}
+
+export type ChaosIntensity = 'soft' | 'playful' | 'feral'
+
+export type DesktopSettings = {
+  keybindings: Record<CatAction, string>
+  needsDecayMultiplier: number
+  chaosEnabled: boolean
+  chaosIntensity: ChaosIntensity
+  pomodoro: {
+    enabled: boolean
+    autoStart: boolean
+    focusMinutes: number
+    breakMinutes: number
+  }
+}
+
+export type DesktopState = {
+  mode: CatMode
+  dragEnabled: boolean
+  chaosActive: boolean
+  needs: NeedsState
+  pomodoro: PomodoroState
+  settings: DesktopSettings
+}
+
+export type DesktopSettingsPatch = Partial<
+  Omit<DesktopSettings, 'keybindings' | 'pomodoro'>
+> & {
+  keybindings?: Partial<Record<CatAction, string>>
+  pomodoro?: Partial<DesktopSettings['pomodoro']>
+}
+
+export type DesktopActionEvent = {
+  action:
+    | CatAction
+    | 'chaos'
+    | 'pomodoroBreak'
+    | 'pomodoroFocus'
+    | 'pomodoroPaused'
+    | 'pomodoroReset'
+  message?: string
+}
+
+export type ShortcutCaptureResult =
+  | { ok: true; accelerator: string }
+  | { ok: false; error: string }
+
 export type CritterDesktopApi = {
   isDesktop: true
+  getDesktopState(): Promise<DesktopState>
   onCursorPosition(callback: (point: Point) => void): () => void
   onMode(callback: (mode: CatMode) => void): () => void
   onDragMode(callback: (enabled: boolean) => void): () => void
   onSystemIdle(callback: (seconds: number) => void): () => void
+  onDesktopState(callback: (state: DesktopState) => void): () => void
+  onDesktopAction(callback: (event: DesktopActionEvent) => void): () => void
+  setMode(mode: CatMode): Promise<{ ok: boolean }>
+  performAction(action: CatAction): Promise<{ ok: boolean; reason?: string }>
+  updateSettings(patch: DesktopSettingsPatch): Promise<DesktopState>
+  captureShortcut(action: CatAction, accelerator: string): Promise<ShortcutCaptureResult>
 }
 
 declare global {

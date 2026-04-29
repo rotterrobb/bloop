@@ -595,6 +595,331 @@ body.desktop-mode #root {
     inset 0 -4px 0 #c7c7c7;
 }
 
+.timer-badge {
+  position: absolute;
+  right: -16px;
+  top: -24px;
+  min-width: 74px;
+  padding: 5px 7px;
+  border: 3px solid #111111;
+  background: #f7f7f2;
+  color: #111111;
+  font: 800 11px/1 var(--mono);
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 #111111;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+.cat-runner:hover .timer-badge,
+.cat-mode-work .timer-badge,
+.cat-mode-lounge .timer-badge {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.panel-shell {
+  min-width: 320px;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 14px;
+  background:
+    linear-gradient(#f1f1ec 1px, transparent 1px),
+    linear-gradient(90deg, #f1f1ec 1px, transparent 1px),
+    #ffffff;
+  background-size: 18px 18px;
+  color: #111111;
+  font-family: var(--mono);
+  overflow: hidden;
+}
+
+.panel-header {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 4px solid #111111;
+  background: #ffffff;
+  box-shadow: 5px 5px 0 #111111;
+}
+
+.panel-header h1,
+.panel-header p {
+  margin: 0;
+}
+
+.panel-header h1 {
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.panel-header p {
+  margin-top: 5px;
+  color: #454545;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.panel-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #111111;
+  background:
+    linear-gradient(#111111 0 0) 11px 6px / 7px 7px no-repeat,
+    linear-gradient(#111111 0 0) 31px 6px / 7px 7px no-repeat,
+    linear-gradient(#c7c7c7 0 0) 9px 13px / 30px 20px no-repeat,
+    linear-gradient(#777777 0 0) 18px 23px / 12px 7px no-repeat,
+    #f7f7f2;
+}
+
+.panel-mark span {
+  width: 30px;
+  height: 8px;
+  margin-top: 31px;
+  background: #111111;
+  opacity: 0.18;
+}
+
+.panel-alert {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 4px solid #111111;
+  background: #ffe8df;
+  box-shadow: 4px 4px 0 #111111;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.panel-alert strong {
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.panel-tab,
+.panel-body button,
+.panel-actions button,
+.bind-row button {
+  border: 3px solid #111111;
+  border-radius: 0;
+  background: #ffffff;
+  color: #111111;
+  font: 800 11px/1 var(--mono);
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 #111111;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    background 120ms ease;
+}
+
+.panel-tab {
+  min-height: 38px;
+  padding: 0 5px;
+}
+
+.panel-tab-active,
+.panel-tab:hover,
+.panel-body button:hover,
+.panel-actions button:hover,
+.bind-row button:hover {
+  background: #e7f8ef;
+}
+
+.panel-tab:active,
+.panel-body button:active,
+.panel-actions button:active,
+.bind-row button:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+
+.panel-body {
+  min-height: 0;
+  padding: 12px;
+  border: 4px solid #111111;
+  background: #ffffff;
+  box-shadow: 5px 5px 0 #111111;
+  overflow: auto;
+}
+
+.panel-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.panel-meter {
+  display: grid;
+  gap: 7px;
+}
+
+.panel-meter-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.panel-meter-track {
+  height: 22px;
+  border: 3px solid #111111;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.panel-meter-track div {
+  height: 100%;
+  background:
+    linear-gradient(90deg, #111111 0 5px, transparent 5px 9px),
+    #bfe8d0;
+  background-size: 9px 100%;
+}
+
+.panel-meter-warn .panel-meter-track div {
+  background:
+    linear-gradient(90deg, #111111 0 5px, transparent 5px 9px),
+    #ffe08a;
+}
+
+.panel-meter-danger .panel-meter-track div {
+  background:
+    linear-gradient(90deg, #111111 0 5px, transparent 5px 9px),
+    #ff9c85;
+}
+
+.panel-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.panel-actions button,
+.panel-body button {
+  min-height: 39px;
+  padding: 0 10px;
+}
+
+.panel-timer {
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  padding: 18px 12px;
+  border: 4px solid #111111;
+  background:
+    linear-gradient(#ffffff 0 0) 12px 12px / calc(100% - 24px) calc(100% - 24px) no-repeat,
+    #e7f8ef;
+}
+
+.panel-timer span,
+.panel-timer small {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.panel-timer strong {
+  font-size: 44px;
+  line-height: 0.95;
+  letter-spacing: 0;
+}
+
+.panel-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.panel-field-grid label,
+.panel-select,
+.panel-range,
+.panel-toggle {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.panel-toggle {
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+}
+
+.panel-field-grid input,
+.panel-select select {
+  width: 100%;
+  min-height: 38px;
+  border: 3px solid #111111;
+  border-radius: 0;
+  background: #ffffff;
+  color: #111111;
+  font: 800 13px/1 var(--mono);
+  padding: 0 8px;
+}
+
+.panel-range input,
+.panel-toggle input {
+  accent-color: #111111;
+}
+
+.bind-list {
+  display: grid;
+  gap: 8px;
+}
+
+.bind-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(156px, 1.1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.bind-row span {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.bind-row button {
+  min-height: 36px;
+  padding: 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.panel-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 3px solid #111111;
+  background: #f7f7f2;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
 .meters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

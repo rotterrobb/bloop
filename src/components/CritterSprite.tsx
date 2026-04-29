@@ -14,6 +14,7 @@ type CritterSpriteProps = {
   speechText: string
   speechTone?: SpeechTone
   style: CSSProperties
+  timerText?: string
   onClick?: () => void
   onPointerCancel?: PointerEventHandler<HTMLDivElement>
   onPointerDown?: PointerEventHandler<HTMLDivElement>
@@ -33,6 +34,7 @@ export function CritterSprite({
   speechText,
   speechTone = 'event',
   style,
+  timerText,
   onClick,
   onPointerCancel,
   onPointerDown,
@@ -72,6 +74,7 @@ export function CritterSprite({
         Zzz
       </div>
       <div className="work-prop" aria-hidden="true" />
+      {timerText ? <div className="timer-badge">{timerText}</div> : null}
       <div
         className={`speech-bubble speech-bubble-${speechTone}`}
         key={speechKey === undefined ? undefined : `speech-${speechKey}`}
