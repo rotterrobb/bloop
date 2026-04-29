@@ -51,7 +51,9 @@ export function CritterSprite({
       onPointerUp={onPointerUp}
       style={style}
     >
+      <div className="sleep-bed-base" aria-hidden="true" />
       <PixelCat frame={frame} direction={direction} mode={mode} expression={expression} />
+      <div className="sleep-blanket" aria-hidden="true" />
       <div className="cat-shadow" />
       <div className="couch-prop" aria-hidden="true" />
       {materializing ? (
@@ -70,9 +72,6 @@ export function CritterSprite({
         </div>
       ) : null}
       <div className="play-toy" aria-hidden="true" />
-      <div className="sleep-bubble" aria-hidden="true">
-        Zzz
-      </div>
       <div className="work-prop" aria-hidden="true" />
       {timerText ? <div className="timer-badge">{timerText}</div> : null}
       <div

@@ -64,7 +64,6 @@
   .cat-mode-play .play-toy,
   .heart-burst span,
   .smoke-puff span,
-  .cat-mode-sleep .sleep-bubble,
   .speech-bubble {
     transition: none;
     animation: none;

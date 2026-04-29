@@ -173,14 +173,21 @@
   filter: saturate(0.3);
 }
 
-.cat-mode-sleep .cat-shadow {
-  width: 112px;
-  margin-top: -3px;
+.cat-mode-sleep .cat {
+  z-index: 3;
+  translate: 28px 14px;
 }
 
-.sleep-bubble,
+.cat-mode-sleep .cat-shadow {
+  width: 148px;
+  margin-top: 5px;
+  opacity: 0.12;
+}
+
 .speech-bubble,
 .couch-prop,
+.sleep-bed-base,
+.sleep-blanket,
 .work-prop,
 .work-hat,
 .work-tie,
@@ -196,6 +203,77 @@
   width: 72px;
   height: 54px;
   pointer-events: none;
+}
+
+.sleep-bed-base {
+  display: none;
+  left: 6px;
+  bottom: 6px;
+  z-index: 1;
+  width: 172px;
+  height: 60px;
+  border: 4px solid #111111;
+  background:
+    linear-gradient(#ffffff 0 0) 12px 9px / 56px 23px no-repeat,
+    linear-gradient(#f7f7f2 0 0) 18px 15px / 40px 10px no-repeat,
+    linear-gradient(#111111 0 0) 8px 5px / 64px 31px no-repeat,
+    linear-gradient(#111111 0 0) 0 0 / 10px 50px no-repeat,
+    linear-gradient(#111111 0 0) 0 0 / 74px 8px no-repeat,
+    linear-gradient(#c7c7c7 0 0) 70px 15px / 80px 19px no-repeat,
+    linear-gradient(#777777 0 0) 0 40px / 100% 10px no-repeat,
+    #f7f7f2;
+  box-shadow: 5px 5px 0 #111111;
+}
+
+.sleep-bed-base::before,
+.sleep-bed-base::after {
+  content: '';
+  position: absolute;
+  bottom: -14px;
+  width: 16px;
+  height: 10px;
+  background: #111111;
+}
+
+.sleep-bed-base::before {
+  left: 16px;
+}
+
+.sleep-bed-base::after {
+  right: 16px;
+}
+
+.sleep-blanket {
+  display: none;
+  left: 72px;
+  bottom: 28px;
+  z-index: 4;
+  width: 90px;
+  height: 39px;
+  border: 4px solid #111111;
+  background:
+    linear-gradient(90deg, #111111 0 5px, transparent 5px 12px) 13px 10px / 44px 5px no-repeat,
+    linear-gradient(#ffffff 0 0) 15px 7px / 34px 8px no-repeat,
+    linear-gradient(#8ccaa5 0 0) 0 27px / 100% 8px no-repeat,
+    #bfe8d0;
+  box-shadow: 4px 4px 0 #111111;
+}
+
+.sleep-blanket::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: -12px;
+  height: 13px;
+  border: 4px solid #111111;
+  border-bottom: 0;
+  background: #e7f8ef;
+}
+
+.cat-mode-sleep .sleep-bed-base,
+.cat-mode-sleep .sleep-blanket {
+  display: block;
 }
 
 .heart-burst span {
@@ -273,22 +351,6 @@
 .cat-dir-left .play-toy {
   left: -34px;
   transform: scaleX(-1);
-}
-
-.sleep-bubble {
-  display: none;
-  top: -18px;
-  left: 118px;
-  padding: 3px 6px;
-  border: 3px solid #111111;
-  background: #ffffff;
-  font: 800 12px/1 var(--mono);
-  text-transform: uppercase;
-}
-
-.cat-mode-sleep .sleep-bubble {
-  display: block;
-  animation: bob 1200ms ease-in-out infinite;
 }
 
 .couch-prop {
