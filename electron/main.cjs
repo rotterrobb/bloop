@@ -68,6 +68,10 @@ function createDefaultState() {
     mode: 'roam',
     dragEnabled: false,
     chaosActive: false,
+    position: {
+      x: 120,
+      y: 180,
+    },
     needs: {
       happiness: 72,
       energy: 64,
@@ -167,6 +171,10 @@ function normalizeState(saved) {
   const state = {
     ...defaults,
     ...saved,
+    position: {
+      ...defaults.position,
+      ...(saved?.position ?? {}),
+    },
     needs: {
       ...defaults.needs,
       ...(saved?.needs ?? {}),
@@ -194,6 +202,8 @@ function normalizeState(saved) {
   state.needs.energy = clamp(Number(state.needs.energy) || defaults.needs.energy, 0, 100)
   state.needs.fullness = clamp(Number(state.needs.fullness) || defaults.needs.fullness, 0, 100)
   state.needs.updatedAt = Number(state.needs.updatedAt) || Date.now()
+  state.position.x = clamp(Number(state.position.x) || defaults.position.x, -10000, 10000)
+  state.position.y = clamp(Number(state.position.y) || defaults.position.y, -10000, 10000)
   state.settings.needsDecayMultiplier = clamp(
     Number(state.settings.needsDecayMultiplier) || 1,
     0.25,
@@ -220,6 +230,17 @@ function normalizeState(saved) {
   return state
 }
 
+function prepareStateForLaunch() {
+  const now = Date.now()
+
+  if (desktopState.mode === 'work') desktopState.mode = 'roam'
+  desktopState.needs.updatedAt = now
+  desktopState.pomodoro.phase = 'idle'
+  desktopState.pomodoro.remainingSeconds = desktopState.pomodoro.focusMinutes * 60
+  desktopState.pomodoro.running = false
+  lastPomodoroTick = now
+}
+
 function getStatePath() {
   return path.join(app.getPath('userData'), STATE_FILE)
 }
@@ -232,8 +253,8 @@ function loadState() {
     desktopState = createDefaultState()
   }
 
+  prepareStateForLaunch()
   markStatsRunStarted()
-  applyNeedsDecay(Date.now())
   refreshChaosState()
 }
 
@@ -347,6 +368,15 @@ function setDragMode(enabled) {
     overlayWindow.setIgnoreMouseEvents(!enabled, { forward: true })
   }
   sendToPet('drag-mode', enabled)
+}
+
+function updatePetPosition(position) {
+  desktopState.position = {
+    x: clamp(Number(position?.x) || 0, -10000, 10000),
+    y: clamp(Number(position?.y) || 0, -10000, 10000),
+  }
+  queueSaveState()
+  return { ok: true }
 }
 
 function syncPomodoroDurations() {
@@ -888,6 +918,7 @@ function setupIpc() {
   ipcMain.handle('desktop:set-mode', (_event, mode) => performAction(mode))
   ipcMain.handle('desktop:perform-action', (_event, action) => performAction(action))
   ipcMain.handle('desktop:update-settings', (_event, patch) => mergeSettingsPatch(patch ?? {}))
+  ipcMain.handle('desktop:update-position', (_event, position) => updatePetPosition(position))
   ipcMain.handle('desktop:capture-shortcut', (_event, action, accelerator) =>
     setShortcut(action, accelerator),
   )

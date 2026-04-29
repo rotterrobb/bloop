@@ -64,6 +64,7 @@ export type DesktopState = {
   mode: CatMode
   dragEnabled: boolean
   chaosActive: boolean
+  position: Point
   needs: NeedsState
   pomodoro: PomodoroState
   stats: DesktopStats
@@ -104,6 +105,7 @@ export type CritterDesktopApi = {
   setMode(mode: CatMode): Promise<{ ok: boolean }>
   performAction(action: CatAction): Promise<{ ok: boolean; reason?: string }>
   updateSettings(patch: DesktopSettingsPatch): Promise<DesktopState>
+  updatePosition(position: Point): Promise<{ ok: boolean }>
   captureShortcut(action: CatAction, accelerator: string): Promise<ShortcutCaptureResult>
 }
 

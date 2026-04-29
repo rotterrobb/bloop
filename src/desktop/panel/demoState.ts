@@ -22,6 +22,10 @@ export function createDemoState(): DesktopState {
     mode: 'roam',
     dragEnabled: false,
     chaosActive: false,
+    position: {
+      x: 120,
+      y: 180,
+    },
     needs: {
       happiness: 72,
       energy: 64,

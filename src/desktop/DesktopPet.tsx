@@ -24,6 +24,7 @@ const AUTO_EDGE_MARGIN = 24
 const AUTO_BOTTOM_MARGIN = 24
 const DRAG_EDGE_MARGIN = 4
 const DRAG_BOTTOM_MARGIN = 4
+const DEFAULT_PET_POSITION: Point = { x: 120, y: 180 }
 
 function formatShortTime(totalSeconds: number) {
   const minutes = Math.floor(Math.max(0, totalSeconds) / 60)
@@ -58,8 +59,17 @@ function getDragLimits() {
   }
 }
 
+function clampSavedPosition(position: Point) {
+  const { maxX, maxY } = getDesktopLimits()
+
+  return {
+    x: clampPosition(position.x, 0, maxX),
+    y: clampPosition(position.y, 0, maxY),
+  }
+}
+
 export function DesktopPet() {
-  const [position, setPosition] = useState<Point>({ x: 120, y: 180 })
+  const [position, setPosition] = useState<Point>(DEFAULT_PET_POSITION)
   const [mode, setMode] = useState<CatMode>('roam')
   const [direction, setDirection] = useState<1 | -1>(1)
   const [frame, setFrame] = useState(0)
@@ -79,6 +89,9 @@ export function DesktopPet() {
   const dragOffsetRef = useRef<Point>({ x: 0, y: 0 })
   const dragStartRef = useRef<Point>({ x: 0, y: 0 })
   const dragMovedRef = useRef(false)
+  const positionRef = useRef<Point>(DEFAULT_PET_POSITION)
+  const lastSavedPositionRef = useRef<Point>(DEFAULT_PET_POSITION)
+  const restoredPositionRef = useRef(false)
   const expressionTimerRef = useRef<number | undefined>(undefined)
   const materializeTimerRef = useRef<number | undefined>(undefined)
   const targetRef = useRef<Point>(getRoamTarget())
@@ -176,6 +189,13 @@ export function DesktopPet() {
 
       setDesktopState(nextState)
       setDragEnabled(nextState.dragEnabled)
+      if (!restoredPositionRef.current) {
+        const restoredPosition = clampSavedPosition(nextState.position)
+        positionRef.current = restoredPosition
+        lastSavedPositionRef.current = restoredPosition
+        setPosition(restoredPosition)
+        restoredPositionRef.current = true
+      }
 
       if (nextState.mode === 'lounge' && currentMode !== 'lounge') {
         triggerLounge()
@@ -233,6 +253,21 @@ export function DesktopPet() {
   }, [handleDesktopAction, triggerLounge])
 
   useEffect(() => {
+    if (!window.critterDesktop) return
+
+    const interval = window.setInterval(() => {
+      const nextPosition = positionRef.current
+      const lastPosition = lastSavedPositionRef.current
+      if (Math.hypot(nextPosition.x - lastPosition.x, nextPosition.y - lastPosition.y) < 1) return
+
+      lastSavedPositionRef.current = nextPosition
+      void window.critterDesktop?.updatePosition(nextPosition)
+    }, 5000)
+
+    return () => window.clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
     const interval = window.setInterval(() => {
       setFrame((currentFrame) => (currentFrame + 1) % CAT_FRAMES.length)
     }, mode === 'play' ? 95 : mode === 'work' ? 220 : 150)
@@ -253,10 +288,15 @@ export function DesktopPet() {
   }, [isDragging, mode])
 
   const chaosIntensity = desktopState?.settings.chaosIntensity ?? 'playful'
+  const pomodoro = desktopState?.pomodoro
+  const shouldShowTimer =
+    pomodoro?.running &&
+    ((pomodoro.phase === 'focus' && mode === 'work') ||
+      (pomodoro.phase === 'break' && mode === 'lounge'))
   const timerText =
-    desktopState && desktopState.pomodoro.phase !== 'idle'
-      ? `${desktopState.pomodoro.phase === 'focus' ? 'work' : 'chill'} ${formatShortTime(
-          desktopState.pomodoro.remainingSeconds,
+    pomodoro && shouldShowTimer
+      ? `${pomodoro.phase === 'focus' ? 'work' : 'chill'} ${formatShortTime(
+          pomodoro.remainingSeconds,
         )}`
       : undefined
 
@@ -336,10 +376,12 @@ export function DesktopPet() {
           currentDirection === nextDirection ? currentDirection : nextDirection,
         )
 
-        return {
+        const nextPosition = {
           x: clampPosition(currentPosition.x + (dx / distance) * step, 0, maxX),
           y: clampPosition(currentPosition.y + (dy / distance) * step, 0, maxY),
         }
+        positionRef.current = nextPosition
+        return nextPosition
       })
 
       animationFrame = requestAnimationFrame(tick)
@@ -379,7 +421,7 @@ export function DesktopPet() {
 
     const { maxX, maxY } = getDragLimits()
 
-    setPosition({
+    const nextPosition = {
       x: clampPosition(
         event.clientX - dragOffsetRef.current.x,
         DRAG_EDGE_MARGIN,
@@ -390,7 +432,10 @@ export function DesktopPet() {
         DRAG_EDGE_MARGIN,
         maxY,
       ),
-    })
+    }
+
+    positionRef.current = nextPosition
+    setPosition(nextPosition)
   }
 
   const stopDrag = (event: PointerEvent<HTMLDivElement>) => {
@@ -405,6 +450,8 @@ export function DesktopPet() {
 
     setPinnedAfterDrag(true)
     setSpeech('placed')
+    lastSavedPositionRef.current = positionRef.current
+    void window.critterDesktop?.updatePosition(positionRef.current)
   }
 
   return (

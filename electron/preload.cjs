@@ -44,6 +44,9 @@ contextBridge.exposeInMainWorld('critterDesktop', {
   updateSettings(patch) {
     return ipcRenderer.invoke('desktop:update-settings', patch)
   },
+  updatePosition(position) {
+    return ipcRenderer.invoke('desktop:update-position', position)
+  },
   captureShortcut(action, accelerator) {
     return ipcRenderer.invoke('desktop:capture-shortcut', action, accelerator)
   },
