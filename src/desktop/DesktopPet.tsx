@@ -12,8 +12,16 @@ import {
   DESKTOP_CAT_SCALE,
   DESKTOP_CAT_WIDTH,
 } from '../catFrames'
-import { CritterSprite } from '../components/CritterSprite'
-import type { CatExpression, CatMode, DesktopActionEvent, DesktopState, Point } from '../types'
+import { CritterSprite, type CodexWidgetProps } from '../components/CritterSprite'
+import type {
+  CatExpression,
+  CatMode,
+  CodexSessionStatus,
+  DesktopCodexState,
+  DesktopActionEvent,
+  DesktopState,
+  Point,
+} from '../types'
 import { clampPosition, pickRandom } from '../utils'
 
 const WORK_LINES = ['typing...', 'ship it?', 'debugging', 'busy']
@@ -25,11 +33,77 @@ const AUTO_BOTTOM_MARGIN = 24
 const DRAG_EDGE_MARGIN = 4
 const DRAG_BOTTOM_MARGIN = 4
 const DEFAULT_PET_POSITION: Point = { x: 120, y: 180 }
+const DEMO_CODEX_NOW = Date.now()
+const DEMO_CODEX_STATE: DesktopCodexState = {
+  enabled: true,
+  status: 'thinking',
+  updatedAt: DEMO_CODEX_NOW,
+  activeSessionId: 'demo-codex-session',
+  freshCount: 3,
+  activeCount: 1,
+  error: null,
+  sessions: [
+    {
+      id: 'demo-codex-session',
+      title: 'Добавить интеграцию питомца',
+      updatedAt: DEMO_CODEX_NOW,
+      status: 'thinking',
+      lastEvent: 'думает',
+      eventAt: DEMO_CODEX_NOW,
+    },
+    {
+      id: 'demo-codex-build',
+      title: 'Проверить desktop UI',
+      updatedAt: DEMO_CODEX_NOW - 8 * 60 * 1000,
+      status: 'done',
+      lastEvent: 'команда завершилась: npm.cmd run build',
+      eventAt: DEMO_CODEX_NOW - 8 * 60 * 1000,
+    },
+  ],
+}
 
 function formatShortTime(totalSeconds: number) {
   const minutes = Math.floor(Math.max(0, totalSeconds) / 60)
   const seconds = Math.max(0, totalSeconds) % 60
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
+}
+
+function getCodexStatusLabel(status: CodexSessionStatus) {
+  if (status === 'thinking') return 'thinking'
+  if (status === 'command') return 'command'
+  if (status === 'done') return 'done'
+  if (status === 'active') return 'active'
+  if (status === 'error') return 'offline'
+  return 'idle'
+}
+
+function getCodexSpeech(status: CodexSessionStatus) {
+  if (status === 'thinking') return 'thinking...'
+  if (status === 'command') return 'running'
+  if (status === 'done') return 'ready!'
+  if (status === 'active') return 'vibecoding'
+  return undefined
+}
+
+function isCodexWorkStatus(status: CodexSessionStatus | undefined) {
+  return status === 'active' || status === 'thinking' || status === 'command'
+}
+
+function buildCodexWidget(codex: DesktopCodexState | undefined): CodexWidgetProps | undefined {
+  if (!codex?.enabled || codex.status === 'idle' || codex.status === 'error') return undefined
+
+  const activeSession =
+    codex.sessions.find((session) => session.id === codex.activeSessionId) ?? codex.sessions[0]
+
+  if (!activeSession) return undefined
+
+  return {
+    title: activeSession.title,
+    status: `codex ${getCodexStatusLabel(activeSession.status)}`,
+    detail: activeSession.lastEvent,
+    countLabel:
+      activeSession.status === 'done' ? 'done' : `${Math.max(codex.activeCount, 1)} active`,
+  }
 }
 
 function getRoamTarget(): Point {
@@ -69,11 +143,18 @@ function clampSavedPosition(position: Point) {
 }
 
 export function DesktopPet() {
+  const [readyToRender, setReadyToRender] = useState(() => !window.critterDesktop)
   const [position, setPosition] = useState<Point>(DEFAULT_PET_POSITION)
   const [mode, setMode] = useState<CatMode>('roam')
   const [direction, setDirection] = useState<1 | -1>(1)
   const [frame, setFrame] = useState(0)
-  const [speech, setSpeech] = useState('hello')
+  const [speech, setSpeechRaw] = useState('hello')
+  const [speechKey, setSpeechKey] = useState(0)
+
+  const say = useCallback((text: string) => {
+    setSpeechRaw(text)
+    setSpeechKey((k) => k + 1)
+  }, [])
   const [expression, setExpression] = useState<CatExpression>('neutral')
   const [heartBurst, setHeartBurst] = useState(0)
   const [materializing, setMaterializing] = useState(false)
@@ -115,29 +196,29 @@ export function DesktopPet() {
     setDirection(1)
     setFrame(0)
     setExpression('neutral')
-    setSpeech('poof')
+    say('poof')
     setMaterializing(true)
 
     if (materializeTimerRef.current) window.clearTimeout(materializeTimerRef.current)
     materializeTimerRef.current = window.setTimeout(() => {
       setMaterializing(false)
-      setSpeech('important')
+      say('important')
     }, 1100)
-  }, [])
+  }, [say])
 
   const showHappyReaction = useCallback(
     (message = mode === 'work' ? 'prr-ductive' : 'yay!') => {
       if (mode === 'sleep') return
       setExpression('happy')
       setHeartBurst((currentBurst) => currentBurst + 1)
-      setSpeech(message)
+      say(message)
 
       if (expressionTimerRef.current) window.clearTimeout(expressionTimerRef.current)
       expressionTimerRef.current = window.setTimeout(() => {
         setExpression('neutral')
       }, 1800)
     },
-    [mode],
+    [mode, say],
   )
 
   const handleDesktopAction = useCallback(
@@ -153,38 +234,35 @@ export function DesktopPet() {
       }
 
       if (event.action === 'pomodoroBreak') {
-        setSpeech(event.message ?? 'break time!')
+        say(event.message ?? 'break time!')
         triggerLounge()
         return
       }
 
       if (event.action === 'pomodoroFocus') {
-        setSpeech(event.message ?? 'focus time')
+        say(event.message ?? 'focus time')
         return
       }
 
       if (event.action === 'pomodoroPaused' || event.action === 'pomodoroReset') {
-        setSpeech(event.message ?? 'timer ok')
+        say(event.message ?? 'timer ok')
         return
       }
 
       if (event.action === 'chaos') {
         setExpression('neutral')
-        setSpeech(event.message ?? WORK_YELL)
+        say(event.message ?? WORK_YELL)
       }
     },
-    [showHappyReaction, triggerLounge],
+    [say, showHappyReaction, triggerLounge],
   )
 
   useEffect(() => {
     modeRef.current = mode
   }, [mode])
 
-  useEffect(() => {
-    const removeCursorListener = window.critterDesktop?.onCursorPosition((point) => {
-      cursorRef.current = point
-    })
-    const removeStateListener = window.critterDesktop?.onDesktopState((nextState) => {
+  const applyDesktopState = useCallback(
+    (nextState: DesktopState) => {
       const currentMode = modeRef.current
 
       setDesktopState(nextState)
@@ -195,6 +273,7 @@ export function DesktopPet() {
         lastSavedPositionRef.current = restoredPosition
         setPosition(restoredPosition)
         restoredPositionRef.current = true
+        setReadyToRender(true)
       }
 
       if (nextState.mode === 'lounge' && currentMode !== 'lounge') {
@@ -208,13 +287,32 @@ export function DesktopPet() {
       if (nextState.mode !== 'annoy') setPinnedAfterDrag(false)
 
       if (nextState.mode === 'work' && currentMode !== 'work') {
-        setSpeech('work mode')
+        say('work mode')
       }
 
       if (nextState.chaosActive && nextState.mode === 'annoy') {
-        setSpeech(WORK_YELL)
+        say(WORK_YELL)
       }
+    },
+    [say, triggerLounge],
+  )
+
+  useEffect(() => {
+    let mounted = true
+    const removeCursorListener = window.critterDesktop?.onCursorPosition((point) => {
+      cursorRef.current = point
     })
+    if (window.critterDesktop) {
+      void window.critterDesktop
+        .getDesktopState()
+        .then((nextState) => {
+          if (mounted) applyDesktopState(nextState)
+        })
+        .catch(() => {
+          if (mounted) setReadyToRender(true)
+        })
+    }
+    const removeStateListener = window.critterDesktop?.onDesktopState(applyDesktopState)
     const removeActionListener = window.critterDesktop?.onDesktopAction(handleDesktopAction)
     const removeModeListener = window.critterDesktop?.onMode((nextMode) => {
       if (nextMode === 'lounge') {
@@ -225,7 +323,7 @@ export function DesktopPet() {
       modeRef.current = nextMode
       setMode(nextMode)
       setPinnedAfterDrag(false)
-      setSpeech(
+      say(
         nextMode === 'play'
           ? 'cursor?'
           : nextMode === 'sleep'
@@ -240,22 +338,24 @@ export function DesktopPet() {
     const removeDragModeListener = window.critterDesktop?.onDragMode((enabled) => {
       setDragEnabled(enabled)
       setIsDragging(false)
-      setSpeech(enabled ? 'drag me' : 'ok')
+      say(enabled ? 'drag me' : 'ok')
     })
 
     return () => {
+      mounted = false
       removeCursorListener?.()
       removeStateListener?.()
       removeActionListener?.()
       removeModeListener?.()
       removeDragModeListener?.()
     }
-  }, [handleDesktopAction, triggerLounge])
+  }, [applyDesktopState, handleDesktopAction, say, triggerLounge])
 
   useEffect(() => {
     if (!window.critterDesktop) return
 
     const interval = window.setInterval(() => {
+      if (!restoredPositionRef.current) return
       const nextPosition = positionRef.current
       const lastPosition = lastSavedPositionRef.current
       if (Math.hypot(nextPosition.x - lastPosition.x, nextPosition.y - lastPosition.y) < 1) return
@@ -267,25 +367,35 @@ export function DesktopPet() {
     return () => window.clearInterval(interval)
   }, [])
 
+  const codex = desktopState?.codex ?? (!window.critterDesktop ? DEMO_CODEX_STATE : undefined)
+  const codexWidget = buildCodexWidget(codex)
+  const codexSpeech = getCodexSpeech(codex?.status ?? 'idle')
+  const codexIsWorking = codex?.enabled && isCodexWorkStatus(codex.status)
+  const codexIsDone = codex?.enabled && codex.status === 'done'
+  const visualMode: CatMode =
+    mode === 'roam' && codexIsWorking ? 'work' : mode === 'roam' && codexIsDone ? 'lounge' : mode
+
   useEffect(() => {
     const interval = window.setInterval(() => {
       setFrame((currentFrame) => (currentFrame + 1) % CAT_FRAMES.length)
-    }, mode === 'play' ? 95 : mode === 'work' ? 220 : 150)
+    }, visualMode === 'play' ? 95 : visualMode === 'work' ? 220 : 150)
 
     return () => window.clearInterval(interval)
-  }, [mode])
+  }, [visualMode])
 
   useEffect(() => {
-    if (mode !== 'work' && mode !== 'lounge') return
+    if (visualMode !== 'work' && visualMode !== 'lounge') return
 
-    const lines = mode === 'lounge' ? LOUNGE_LINES : WORK_LINES
+    const lines = visualMode === 'lounge' ? LOUNGE_LINES : WORK_LINES
     const interval = window.setInterval(() => {
       if (isDragging) return
-      setSpeech(pickRandom(lines))
+      say(pickRandom(lines))
     }, 14000)
 
     return () => window.clearInterval(interval)
-  }, [isDragging, mode])
+  }, [isDragging, say, visualMode])
+
+  const speechText = codexSpeech && !isDragging && mode === 'roam' ? codexSpeech : speech
 
   const chaosIntensity = desktopState?.settings.chaosIntensity ?? 'playful'
   const pomodoro = desktopState?.pomodoro
@@ -301,6 +411,8 @@ export function DesktopPet() {
       : undefined
 
   useEffect(() => {
+    if (!readyToRender) return
+
     let animationFrame = 0
     let lastTime = performance.now()
 
@@ -315,23 +427,23 @@ export function DesktopPet() {
         const sleepTarget = { x: maxX - 48, y: maxY - 18 }
 
         let target = targetRef.current
-        if (mode === 'play') {
+        if (visualMode === 'play') {
           target = {
             x: cursorRef.current.x - DESKTOP_CAT_WIDTH / 2,
             y: cursorRef.current.y - DESKTOP_CAT_HEIGHT / 2,
           }
-        } else if (mode === 'annoy') {
+        } else if (visualMode === 'annoy') {
           target = desktopState?.chaosActive
             ? targetRef.current
             : {
                 x: cursorRef.current.x - DESKTOP_CAT_WIDTH / 2,
                 y: cursorRef.current.y - DESKTOP_CAT_HEIGHT - 18,
               }
-        } else if (mode === 'sleep') {
+        } else if (visualMode === 'sleep') {
           target = sleepTarget
-        } else if (mode === 'work') {
+        } else if (visualMode === 'work') {
           return currentPosition
-        } else if (mode === 'lounge') {
+        } else if (visualMode === 'lounge') {
           return currentPosition
         }
 
@@ -341,33 +453,33 @@ export function DesktopPet() {
 
         if (distance < 1) return currentPosition
 
-        if (mode === 'roam' && distance < 18) {
+        if (visualMode === 'roam' && distance < 18) {
           targetRef.current = getRoamTarget()
-          setSpeech(Math.random() > 0.5 ? 'hmm' : 'patrol')
+          say(Math.random() > 0.5 ? 'hmm' : 'patrol')
           return currentPosition
         }
 
-        if (mode === 'sleep' && distance < 10) {
-          setSpeech('zzz...')
+        if (visualMode === 'sleep' && distance < 10) {
+          say('zzz...')
           return currentPosition
         }
 
-        if (mode === 'annoy' && distance < 18) {
+        if (visualMode === 'annoy' && distance < 18) {
           if (desktopState?.chaosActive) targetRef.current = getRoamTarget()
-          setSpeech(WORK_YELL)
+          say(WORK_YELL)
           return currentPosition
         }
 
         const speed =
-          mode === 'play'
+          visualMode === 'play'
             ? 0.38
-            : mode === 'annoy'
+            : visualMode === 'annoy'
               ? chaosIntensity === 'feral'
                 ? 0.64
                 : chaosIntensity === 'soft'
                   ? 0.32
                   : 0.48
-              : mode === 'sleep'
+              : visualMode === 'sleep'
                 ? 0.16
               : 0.2
         const step = Math.min(distance, speed * delta)
@@ -389,7 +501,16 @@ export function DesktopPet() {
 
     animationFrame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(animationFrame)
-  }, [chaosIntensity, desktopState?.chaosActive, isDragging, materializing, mode, pinnedAfterDrag])
+  }, [
+    chaosIntensity,
+    desktopState?.chaosActive,
+    isDragging,
+    materializing,
+    pinnedAfterDrag,
+    readyToRender,
+    say,
+    visualMode,
+  ])
 
   const cheerCat = () => {
     showHappyReaction()
@@ -406,7 +527,7 @@ export function DesktopPet() {
     }
     setIsDragging(true)
     setPinnedAfterDrag(false)
-    setSpeech('wheee')
+    say('wheee')
   }
 
   const moveDrag = (event: PointerEvent<HTMLDivElement>) => {
@@ -449,30 +570,36 @@ export function DesktopPet() {
     }
 
     setPinnedAfterDrag(true)
-    setSpeech('placed')
+    say('placed')
     lastSavedPositionRef.current = positionRef.current
     void window.critterDesktop?.updatePosition(positionRef.current)
+  }
+
+  if (!readyToRender) {
+    return <main className="desktop-pet-shell" aria-label="Desktop pixel cat overlay" />
   }
 
   return (
     <main className="desktop-pet-shell" aria-label="Desktop pixel cat overlay">
       <CritterSprite
-        className={`cat-runner desktop-cat cat-mode-${mode} cat-dir-${
+        className={`cat-runner desktop-cat cat-mode-${visualMode} cat-dir-${
           direction === 1 ? 'right' : 'left'
         } ${dragEnabled ? 'desktop-cat-draggable' : ''} ${
           pinnedAfterDrag ? 'desktop-cat-pinned' : ''
         } ${materializing ? 'cat-materializing' : ''}`}
+        codexWidget={codexWidget}
         direction={direction}
         expression={expression}
         frame={frame}
         heartBurst={heartBurst}
         materializing={materializing}
-        mode={mode}
+        mode={visualMode}
         onPointerCancel={stopDrag}
         onPointerDown={startDrag}
         onPointerMove={moveDrag}
         onPointerUp={stopDrag}
-        speechText={speech}
+        speechKey={speechKey}
+        speechText={speechText}
         timerText={timerText}
         style={
           {

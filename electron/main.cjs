@@ -11,6 +11,7 @@ const {
 const fs = require('node:fs')
 const path = require('node:path')
 const zlib = require('node:zlib')
+const { createDefaultCodexState, readCodexState } = require('./codexWatcher.cjs')
 
 const PANEL_WIDTH = 430
 const PANEL_HEIGHT = 620
@@ -44,7 +45,9 @@ let idleTimer
 let needsTimer
 let pomodoroTimer
 let statsTimer
+let codexTimer
 let saveTimer
+let panelPinned = false
 let lastPomodoroTick = Date.now()
 let lastStatsTick = Date.now()
 let lastStatsSave = Date.now()
@@ -94,6 +97,7 @@ function createDefaultState() {
       workSeconds: 0,
       activeDays: {},
     },
+    codex: createDefaultCodexState(now),
     settings: {
       keybindings: { ...DEFAULT_KEYBINDINGS },
       needsDecayMultiplier: 1,
@@ -104,6 +108,9 @@ function createDefaultState() {
         autoStart: true,
         focusMinutes: 25,
         breakMinutes: 5,
+      },
+      codex: {
+        enabled: true,
       },
     },
   }
@@ -167,6 +174,7 @@ function normalizeState(saved) {
   const now = Date.now()
   const savedSettings = saved?.settings ?? {}
   const pomodoroSettings = savedSettings.pomodoro ?? {}
+  const codexSettings = savedSettings.codex ?? {}
 
   const state = {
     ...defaults,
@@ -184,6 +192,7 @@ function normalizeState(saved) {
       ...(saved?.pomodoro ?? {}),
     },
     stats: normalizeStats(saved?.stats, now),
+    codex: createDefaultCodexState(now),
     settings: {
       ...defaults.settings,
       ...savedSettings,
@@ -194,6 +203,10 @@ function normalizeState(saved) {
       pomodoro: {
         ...defaults.settings.pomodoro,
         ...pomodoroSettings,
+      },
+      codex: {
+        ...defaults.settings.codex,
+        ...codexSettings,
       },
     },
   }
@@ -226,6 +239,7 @@ function normalizeState(saved) {
     0,
     120 * 60,
   )
+  state.settings.codex.enabled = Boolean(state.settings.codex.enabled)
 
   return state
 }
@@ -540,6 +554,17 @@ function tickStatsAndBroadcast() {
   }
 }
 
+function tickCodex() {
+  const nextState = readCodexState({ enabled: desktopState.settings.codex.enabled })
+  const previousState = desktopState.codex
+
+  desktopState.codex = nextState
+
+  if (JSON.stringify(previousState) !== JSON.stringify(nextState)) {
+    broadcastState()
+  }
+}
+
 function tickPomodoro() {
   if (!desktopState.pomodoro.running || desktopState.pomodoro.phase === 'idle') {
     lastPomodoroTick = Date.now()
@@ -579,6 +604,7 @@ function tickIdle() {
   sendToPet('system-idle', seconds)
 
   if (desktopState.chaosActive || desktopState.dragEnabled) return
+  if (!desktopState.settings.chaosEnabled) return
 
   if (seconds >= 45 && ['roam', 'play'].includes(desktopState.mode)) {
     desktopState.mode = 'annoy'
@@ -685,6 +711,13 @@ function mergeSettingsPatch(patch) {
     }
   }
 
+  if (patch.codex) {
+    if (patch.codex.enabled !== undefined) {
+      desktopState.settings.codex.enabled = Boolean(patch.codex.enabled)
+      desktopState.codex = readCodexState({ enabled: desktopState.settings.codex.enabled })
+    }
+  }
+
   syncPomodoroDurations()
   refreshChaosState()
   broadcastState()
@@ -757,6 +790,7 @@ function createPanelWindow() {
 
   panelWindow.webContents.once('did-finish-load', broadcastState)
   panelWindow.on('blur', () => {
+    if (panelPinned) return
     if (panelWindow && !panelWindow.isDestroyed()) panelWindow.hide()
   })
 }
@@ -922,6 +956,14 @@ function setupIpc() {
   ipcMain.handle('desktop:capture-shortcut', (_event, action, accelerator) =>
     setShortcut(action, accelerator),
   )
+  ipcMain.handle('desktop:toggle-pin-panel', () => {
+    panelPinned = !panelPinned
+    if (panelWindow && !panelWindow.isDestroyed()) {
+      panelWindow.setAlwaysOnTop(panelPinned)
+      panelWindow.setResizable(panelPinned)
+    }
+    return { pinned: panelPinned }
+  })
 }
 
 function startTimers() {
@@ -929,6 +971,8 @@ function startTimers() {
   pomodoroTimer = setInterval(tickPomodoro, 1000)
   idleTimer = setInterval(tickIdle, 1000)
   statsTimer = setInterval(tickStatsAndBroadcast, 1000)
+  tickCodex()
+  codexTimer = setInterval(tickCodex, 1000)
 }
 
 app.whenReady().then(() => {
@@ -953,6 +997,7 @@ app.on('before-quit', () => {
   if (needsTimer) clearInterval(needsTimer)
   if (pomodoroTimer) clearInterval(pomodoroTimer)
   if (statsTimer) clearInterval(statsTimer)
+  if (codexTimer) clearInterval(codexTimer)
   if (saveTimer) clearTimeout(saveTimer)
   globalShortcut.unregisterAll()
   saveStateNow()

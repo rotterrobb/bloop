@@ -1,7 +1,6 @@
 import './App.css'
 import { DesktopPanel } from './desktop/DesktopPanel'
 import { DesktopPet } from './desktop/DesktopPet'
-import './types'
 import { WebApp } from './web/WebApp'
 
 function App() {

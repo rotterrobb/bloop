@@ -651,3 +651,71 @@
   transform: translateY(0);
 }
 
+.codex-widget {
+  position: absolute;
+  left: 214px;
+  top: 0;
+  width: 150px;
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 3px solid #111111;
+  background: #ffffff;
+  color: #111111;
+  font: 800 9px/1.12 var(--mono);
+  text-transform: uppercase;
+  box-shadow:
+    3px 3px 0 #111111,
+    inset 0 -5px 0 #d7ecff;
+  pointer-events: none;
+  z-index: 6;
+  animation: speech-pop 220ms ease both;
+}
+
+.codex-widget::after {
+  content: '';
+  position: absolute;
+  left: -10px;
+  bottom: 10px;
+  width: 10px;
+  height: 10px;
+  border-left: 3px solid #111111;
+  border-bottom: 3px solid #111111;
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+
+.codex-widget-topline {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: #454545;
+  font-size: 8px;
+}
+
+.codex-widget strong,
+.codex-widget p {
+  margin: 0;
+  overflow: hidden;
+}
+
+.codex-widget strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.codex-widget p {
+  display: -webkit-box;
+  color: #303030;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cat-mode-work .codex-widget {
+  top: -4px;
+}
+
+.cat-mode-lounge .codex-widget {
+  top: -18px;
+}
+

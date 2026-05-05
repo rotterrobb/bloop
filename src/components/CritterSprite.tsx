@@ -2,8 +2,16 @@ import type { CSSProperties, PointerEventHandler } from 'react'
 import { PixelCat } from './PixelCat'
 import type { CatExpression, CatMode, SpeechTone } from '../types'
 
+export type CodexWidgetProps = {
+  title: string
+  status: string
+  detail: string
+  countLabel: string
+}
+
 type CritterSpriteProps = {
   className: string
+  codexWidget?: CodexWidgetProps
   direction: 1 | -1
   expression: CatExpression
   frame: number
@@ -24,6 +32,7 @@ type CritterSpriteProps = {
 
 export function CritterSprite({
   className,
+  codexWidget,
   direction,
   expression,
   frame,
@@ -73,6 +82,16 @@ export function CritterSprite({
       ) : null}
       <div className="play-toy" aria-hidden="true" />
       <div className="work-prop" aria-hidden="true" />
+      {codexWidget ? (
+        <div className="codex-widget" aria-live="polite">
+          <div className="codex-widget-topline">
+            <span>{codexWidget.status}</span>
+            <span>{codexWidget.countLabel}</span>
+          </div>
+          <strong>{codexWidget.title}</strong>
+          <p>{codexWidget.detail}</p>
+        </div>
+      ) : null}
       {timerText ? <div className="timer-badge">{timerText}</div> : null}
       <div
         className={`speech-bubble speech-bubble-${speechTone}`}

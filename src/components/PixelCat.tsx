@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { memo, useMemo, type CSSProperties } from 'react'
 import { CAT_FRAMES, SLEEP_FRAME } from '../catFrames'
 import type { CatExpression, CatMode } from '../types'
 
@@ -9,17 +9,12 @@ type PixelCatProps = {
   expression: CatExpression
 }
 
-export function PixelCat({ frame, direction, mode, expression }: PixelCatProps) {
+export const PixelCat = memo(function PixelCat({ frame, direction, mode, expression }: PixelCatProps) {
   const rows = mode === 'sleep' ? SLEEP_FRAME : CAT_FRAMES[frame]
 
-  return (
-    <div
-      className={`cat cat-expression-${expression}`}
-      style={{ '--cat-direction': mode === 'sleep' ? 1 : direction * -1 } as CSSProperties}
-      aria-label="Gray pixel cat running"
-      role="img"
-    >
-      {rows.flatMap((row, rowIndex) =>
+  const pixels = useMemo(
+    () =>
+      rows.flatMap((row, rowIndex) =>
         [...row].map((pixel, columnIndex) => (
           <span
             className={`pixel ${
@@ -34,7 +29,18 @@ export function PixelCat({ frame, direction, mode, expression }: PixelCatProps) 
             key={`${rowIndex}-${columnIndex}`}
           />
         )),
-      )}
+      ),
+    [rows],
+  )
+
+  return (
+    <div
+      className={`cat cat-expression-${expression}`}
+      style={{ '--cat-direction': mode === 'sleep' ? 1 : direction * -1 } as CSSProperties}
+      aria-label="Gray pixel cat running"
+      role="img"
+    >
+      {pixels}
       {mode === 'work' || mode === 'lounge' ? (
         <>
           <div className="work-hat" aria-hidden="true" />
@@ -43,4 +49,4 @@ export function PixelCat({ frame, direction, mode, expression }: PixelCatProps) 
       ) : null}
     </div>
   )
-}
+})

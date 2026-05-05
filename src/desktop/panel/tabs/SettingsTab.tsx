@@ -36,6 +36,14 @@ export function SettingsTab({ state, performAction, updateSettings }: SettingsTa
         />
         Chaos mode включён
       </label>
+      <label className="panel-toggle">
+        <input
+          checked={state.settings.codex.enabled}
+          onChange={(event) => void updateSettings({ codex: { enabled: event.target.checked } })}
+          type="checkbox"
+        />
+        Codex vibe mode
+      </label>
       <label className="panel-select">
         Интенсивность
         <select

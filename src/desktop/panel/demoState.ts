@@ -48,6 +48,33 @@ export function createDemoState(): DesktopState {
       workSeconds: 7 * 60 * 60 + 42 * 60,
       activeDays,
     },
+    codex: {
+      enabled: true,
+      status: 'thinking',
+      updatedAt: now,
+      activeSessionId: 'demo-codex-session',
+      freshCount: 3,
+      activeCount: 1,
+      error: null,
+      sessions: [
+        {
+          id: 'demo-codex-session',
+          title: 'Добавить интеграцию питомца',
+          updatedAt: now,
+          status: 'thinking',
+          lastEvent: 'думает',
+          eventAt: now,
+        },
+        {
+          id: 'demo-codex-build',
+          title: 'Проверить desktop UI',
+          updatedAt: now - 9 * 60 * 1000,
+          status: 'done',
+          lastEvent: 'команда завершилась: npm.cmd run build',
+          eventAt: now - 9 * 60 * 1000,
+        },
+      ],
+    },
     settings: {
       keybindings: {
         roam: 'CommandOrControl+Alt+1',
@@ -72,6 +99,9 @@ export function createDemoState(): DesktopState {
         focusMinutes: 25,
         breakMinutes: 5,
       },
+      codex: {
+        enabled: true,
+      },
     },
   }
 }
@@ -89,6 +119,10 @@ export function mergeDemoSettings(state: DesktopState, patch: DesktopSettingsPat
       pomodoro: {
         ...state.settings.pomodoro,
         ...(patch.pomodoro ?? {}),
+      },
+      codex: {
+        ...state.settings.codex,
+        ...(patch.codex ?? {}),
       },
     },
   }

@@ -50,4 +50,7 @@ contextBridge.exposeInMainWorld('critterDesktop', {
   captureShortcut(action, accelerator) {
     return ipcRenderer.invoke('desktop:capture-shortcut', action, accelerator)
   },
+  togglePinPanel() {
+    return ipcRenderer.invoke('desktop:toggle-pin-panel')
+  },
 })

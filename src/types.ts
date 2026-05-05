@@ -45,6 +45,28 @@ export type DesktopStats = {
   activeDays: Record<string, number>
 }
 
+export type CodexSessionStatus = 'active' | 'thinking' | 'command' | 'done' | 'idle' | 'error'
+
+export type CodexSessionSummary = {
+  id: string
+  title: string
+  updatedAt: number
+  status: CodexSessionStatus
+  lastEvent: string
+  eventAt: number
+}
+
+export type DesktopCodexState = {
+  enabled: boolean
+  status: CodexSessionStatus
+  updatedAt: number
+  activeSessionId: string | null
+  freshCount: number
+  activeCount: number
+  sessions: CodexSessionSummary[]
+  error: string | null
+}
+
 export type ChaosIntensity = 'soft' | 'playful' | 'feral'
 
 export type DesktopSettings = {
@@ -58,6 +80,9 @@ export type DesktopSettings = {
     focusMinutes: number
     breakMinutes: number
   }
+  codex: {
+    enabled: boolean
+  }
 }
 
 export type DesktopState = {
@@ -68,6 +93,7 @@ export type DesktopState = {
   needs: NeedsState
   pomodoro: PomodoroState
   stats: DesktopStats
+  codex: DesktopCodexState
   settings: DesktopSettings
 }
 
@@ -76,6 +102,7 @@ export type DesktopSettingsPatch = Partial<
 > & {
   keybindings?: Partial<Record<CatAction, string>>
   pomodoro?: Partial<DesktopSettings['pomodoro']>
+  codex?: Partial<DesktopSettings['codex']>
 }
 
 export type DesktopActionEvent = {
@@ -107,10 +134,5 @@ export type CritterDesktopApi = {
   updateSettings(patch: DesktopSettingsPatch): Promise<DesktopState>
   updatePosition(position: Point): Promise<{ ok: boolean }>
   captureShortcut(action: CatAction, accelerator: string): Promise<ShortcutCaptureResult>
-}
-
-declare global {
-  interface Window {
-    critterDesktop?: CritterDesktopApi
-  }
+  togglePinPanel(): Promise<{ pinned: boolean }>
 }
